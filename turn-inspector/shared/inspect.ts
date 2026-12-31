@@ -20,6 +20,14 @@ export const inspect = defineRpc({
     enabled: z.string(),
     report: z.string(),
     turns: z.array(z.string()),
+    previews: z.array(
+      z.object({
+        prompt: z.string(),
+        reply: z.string(),
+        tools: z.number(),
+        calls: z.number(),
+      }),
+    ),
     more: z.boolean(),
   }),
 });

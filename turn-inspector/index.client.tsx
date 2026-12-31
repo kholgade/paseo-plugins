@@ -5,7 +5,7 @@ import type {
 import { useAgents, useAgent } from "@getpaseo/plugin/client";
 import { z } from "zod";
 import { useEffect, useState, useRef } from "react";
-import { View, Text, Pressable, ScrollView } from "react-native";
+import { TextInput, View, Text, Pressable, ScrollView } from "react-native";
 import { inspect } from "./shared/inspect";
 type Theme = PluginWorkspacePanelProps["theme"];
 function Tree({
@@ -111,6 +111,7 @@ export default function contribute(c: PluginClientContext) {
     return {
       enabled: first.enabled,
       turns: first.turns,
+      previews: first.previews,
       id,
       record: raw ? JSON.parse(raw) : null,
     };
@@ -170,12 +171,15 @@ export default function contribute(c: PluginClientContext) {
     const [info, setInfo] = useState<Awaited<ReturnType<typeof read>>>({
       enabled: "off",
       turns: [],
+      previews: [],
       id: "",
       record: null,
     });
     const [error, setError] = useState("");
     const serial = useRef(0);
-    const page = info.turns.indexOf(info.id || "");
+    const [expanded, expand] = useState("");
+    const [query, search] = useState("");
+
     const [confirm, setConfirm] = useState("");
 
     const color = theme.colors.foreground;
@@ -239,38 +243,107 @@ export default function contribute(c: PluginClientContext) {
             setConfirm("");
             void load();
           })}
-          {page > 0 &&
-            button("Newer turn", () => void load("read", info.turns[page - 1]))}
-          {page >= 0 &&
-            page + 1 < info.turns.length &&
-            button("Older turn", () => void load("read", info.turns[page + 1]))}
-          {info.id &&
-            button("Open raw JSON ↗", () =>
-              c
-                .workspaceLayout(workspaceId)
-                .open(
-                  { panelId: "raw", params: { agent, turn: info.id! } },
-                  { placement: { type: "focused" } },
-                ),
-            )}
         </View>
         {error && (
           <Text selectable style={{ color }}>
             {error}
           </Text>
         )}
-        <ScrollView key={agent + info.id}>
-          {info.record ? (
-            <>
-              <Text style={{ color, fontWeight: "600", paddingVertical: 8 }}>
-                Turn {info.turns.length - page} of {info.turns.length} ·{" "}
-                {info.record.observedCalls} calls
-              </Text>
-              <Tree name="Turn details" value={info.record} theme={theme} />
-            </>
-          ) : (
+        <TextInput
+          placeholder="Search prompts and replies"
+          placeholderTextColor={theme.colors.foregroundMuted}
+          value={query}
+          onChangeText={search}
+          style={{
+            color,
+            padding: 9,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+            borderRadius: 7,
+          }}
+        />
+        <ScrollView key={agent}>
+          {!info.turns.length && (
             <Text style={{ color }}>No recorded turns</Text>
           )}
+          {info.turns.map((id, i) => {
+            const entry = info.previews[i];
+            if (
+              !entry ||
+              !(entry.prompt + " " + entry.reply + " " + id)
+                .toLowerCase()
+                .includes(query.trim().toLowerCase())
+            )
+              return null;
+            const open = expanded === id;
+            return (
+              <View
+                key={id}
+                style={{
+                  borderLeftWidth: 2,
+                  borderColor: open ? theme.colors.accent : theme.colors.border,
+                  paddingLeft: 12,
+                  paddingVertical: 9,
+                  gap: 6,
+                }}
+              >
+                <Pressable
+                  onPress={() => {
+                    expand(open ? "" : id);
+                    if (!open && info.id !== id) void load("read", id);
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: theme.colors.accent,
+                      fontSize: 12,
+                      fontWeight: "600",
+                    }}
+                  >
+                    {open ? "▾" : "▸"}{" "}
+                    {id === "Unmatched"
+                      ? "Unmatched events"
+                      : "Turn " + (info.turns.length - i)}{" "}
+                    · {entry.tools} tools · {entry.calls} captured calls
+                  </Text>
+                  <Text
+                    numberOfLines={2}
+                    style={{ color, fontWeight: "600", paddingVertical: 5 }}
+                  >
+                    {entry.prompt || "Session activity"}
+                  </Text>
+                  {entry.reply && (
+                    <Text
+                      numberOfLines={3}
+                      style={{ color: theme.colors.foregroundMuted }}
+                    >
+                      {entry.reply}
+                    </Text>
+                  )}
+                </Pressable>
+                {open &&
+                  (info.id === id && info.record ? (
+                    <>
+                      {button("Open raw JSON ↗", () =>
+                        c
+                          .workspaceLayout(workspaceId)
+                          .open(
+                            { panelId: "raw", params: { agent, turn: id } },
+                            { placement: { type: "focused" } },
+                          ),
+                      )}
+                      <Tree
+                        name="Turn details"
+                        value={info.record}
+                        theme={theme}
+                      />
+                    </>
+                  ) : (
+                    <Text style={{ color }}>{error || "Loading…"}</Text>
+                  ))}
+              </View>
+            );
+          })}
         </ScrollView>
       </View>
     );

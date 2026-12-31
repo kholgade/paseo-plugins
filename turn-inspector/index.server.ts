@@ -107,9 +107,7 @@ export default function contribute(s: PluginServerContext) {
         if (existsSync(path)) unlinkSync(path);
       } else if (action !== "read")
         writeFileSync(config(agent), action, { mode: 0o600 });
-      const timeline = await paseo.agents
-        .ref(agent)
-        .timeline.refetch({ direction: "tail", limit: 100, wholeTurns: true });
+      const timeline = await paseo.agents.ref(agent).timeline.fetchAll();
       const calls: any[] = existsSync(path)
         ? readFileSync(path, "utf8")
             .trim()
@@ -132,6 +130,23 @@ export default function contribute(s: PluginServerContext) {
         if (!turns.has(call.turn || "Unmatched"))
           turns.set(call.turn || "Unmatched", []);
       const ids = Array.from(turns.keys()).reverse();
+      const previews = ids.map((id) => {
+        const events = turns.get(id) as any[];
+        const preview = (role: string) => {
+          const item = events.findLast((e) => e?.type === role + "_message");
+          return String(item?.text || item?.content || "")
+            .replace(/\s+/g, " ")
+            .slice(0, 180);
+        };
+        return {
+          prompt: preview("user"),
+          reply: preview("assistant"),
+          tools: events.filter((e) => e?.type === "tool_call").length,
+          calls: calls.filter(
+            (c) => (c.turn || "Unmatched") === id && c.kind !== "sessionUsage",
+          ).length,
+        };
+      });
       const selected = turn ?? ids[0];
       const report = Array.from(turns)
         .filter(([id]) => id === selected)
@@ -170,6 +185,7 @@ export default function contribute(s: PluginServerContext) {
       return {
         enabled: mode(agent),
         turns: ids,
+        previews,
         report: report.slice(page * 32000, (page + 1) * 32000),
         more: report.length > (page + 1) * 32000,
       };

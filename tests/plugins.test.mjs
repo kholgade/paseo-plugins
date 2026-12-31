@@ -81,8 +81,13 @@ test("inspector is owner-only, opt-in and deletable, with correlated turn and to
           activeTurn: null,
           lastUsage: { inputTokens: 17, outputTokens: 4 },
           timeline: {
-            refetch: async () => ({
+            refetch: async () => ({ entries: [{ turnId: "turn" }] }),
+            fetchAll: async () => ({
               entries: [
+                {
+                  turnId: "older",
+                  item: { type: "user_message", text: "Earlier prompt" },
+                },
                 {
                   turnId: "turn",
                   item: { type: "tool_call", result: "fixture" },
@@ -134,6 +139,8 @@ test("inspector is owner-only, opt-in and deletable, with correlated turn and to
   await hooks.get("agent.turn.after")({ agent, turnId: "turn" }, context);
   const state = await rpc("read");
   const turn = JSON.parse(state.report);
+  assert.deepEqual(state.turns, ["turn", "older"]);
+  assert.equal(state.previews[1].prompt, "Earlier prompt");
   assert.equal(turn.observedCalls, 1);
   assert.equal(turn.lastProviderUsage.inputTokens, 17);
   assert.equal(turn.timeline[0].result, "fixture");
