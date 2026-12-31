@@ -1,0 +1,27 @@
+{
+  "name": "paseo-desktop-kit",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node --import tsx --test tests/*.test.mjs",
+    "check": "tsc -p mermaid && tsc -p voice-control && tsc -p turn-inspector && tsc -p runboard",
+    "pack:plugins": "bash package-plugins.sh"
+  },
+  "dependencies": {
+    "mermaid": "11.12.2",
+    "puppeteer-core": "24.35.0"
+  },
+  "devDependencies": {
+    "@getpaseo/client": "0.23.2",
+    "@getpaseo/plugin": "0.23.2",
+    "@getpaseo/protocol": "0.23.2",
+    "@types/node": "^22",
+    "@types/react": "~19.2.0",
+    "prettier": "^3.6.2",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "tsx": "^4.23.18",
+    "typescript": "^5.9.3",
+    "zod": "^4.4.3"
+  }
+}

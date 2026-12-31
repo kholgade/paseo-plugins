@@ -1,0 +1,7 @@
+{
+  "id": "turn-inspector",
+  "name": "Turn Inspector",
+  "requirements": {
+    "paseo": ">=0.23.2"
+  }
+}

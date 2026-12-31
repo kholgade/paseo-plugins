@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.DS_Store
+.env*
+*.log
+*.jsonl
+*.pem
+*.key
+.cache/
+*.tgz
+*.tar.gz
