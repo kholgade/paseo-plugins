@@ -18,7 +18,7 @@ if [[ "$PWD" != "$target" ]]; then
 fi
 test -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" || { echo "Install Google Chrome in Applications"; exit 1; }
 node -e 'if(Number(process.versions.node.split(".")[0])<22)process.exit(1)'
-if [[ "$PWD" != "$target" ]]; then cp package-lock.json render.mjs "$target/"; fi
+if [[ "$PWD" != "$target" ]]; then cp prepare-renderer.sh package-lock.json render.mjs "$target/"; fi
 npm ci --prefix "$target" --omit=dev --ignore-scripts --no-audit --no-fund
 ln -sfn "$(command -v node)" "$target/node"
 echo '{"code":"graph LR; Install-->Ready","dark":false}' | "$target/node" "$target/render.mjs" >/dev/null

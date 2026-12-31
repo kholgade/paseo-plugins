@@ -1,5 +1,16 @@
 # Turn Inspector
 
+Browse a searchable timeline of prompts, replies, tool results and token usage with expandable details and a separate raw JSON tab.
+
+[![License MIT](https://img.shields.io/badge/license-MIT-16865c)](LICENSE) · [Paseo Plugins](https://github.com/kholgade/paseo-plugins)
+
+## Security and access
+
+Automatic capture is enabled for compatible interactive sessions. A loopback relay forwards requests and authentication headers to the configured provider. Local traces can contain secrets in prompts, responses and tool output. Choose Off to disable or Delete to erase traces. Subscription Codex may bypass capture.
+
+## Getting started
+
+
 Enable plugins on Paseo 0.23.2 and run `bash install.sh` on the daemon Mac. As the local owner, open **Inspect turns** from the right sidebar + menu and select a chat from the tabs at the top. Read recent timeline items, prompts, tool calls, results and replies. Refresh to fetch new events. Pages split long reports into text sections.
 
 Capture defaults to Auto for supported agents. Existing Off settings persist. Open Capture to change routes or disable recording. Reopen the provider session to apply the environment hook. Keep the daemon running while the session uses a relay. After disable or removal, reopen the provider before sending more prompts. Delete disables collection and removes that agent's local trace. Paseo retains its own timeline.

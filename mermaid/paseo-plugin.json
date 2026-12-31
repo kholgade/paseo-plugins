@@ -3,5 +3,12 @@
   "name": "Mermaid",
   "requirements": {
     "paseo": ">=0.23.2"
-  }
+  },
+  "description": "Render Mermaid diagrams inline in chat with zoom, dark mode and a source fallback for invalid diagrams.",
+  "build": [
+    [
+      "bash",
+      "prepare-renderer.sh"
+    ]
+  ]
 }

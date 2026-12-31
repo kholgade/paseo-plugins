@@ -3,5 +3,6 @@
   "name": "Runboard",
   "requirements": {
     "paseo": ">=0.23.2"
-  }
+  },
+  "description": "Follow open agent sessions across workspaces, track task progress and blockers, and reply to agent questions from Explorer."
 }
