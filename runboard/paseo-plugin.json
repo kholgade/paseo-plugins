@@ -1,0 +1,7 @@
+{
+  "id": "runboard",
+  "name": "Runboard",
+  "requirements": {
+    "paseo": ">=0.23.2"
+  }
+}

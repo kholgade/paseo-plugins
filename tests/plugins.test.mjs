@@ -194,3 +194,105 @@ test("voice navigates two projects, focuses and closes an exact tab, and stops b
   await run("close", "one", "api");
   assert.equal(state.tabs[0].id, "two");
 });
+
+import runboard from "../runboard/index.server.ts";
+import { totals, report } from "../runboard/shared/board.ts";
+test("Runboard tracks partial work, isolates workspaces, and caps activity", async (t) => {
+  const { handlers } = plugin(t, runboard);
+  const edit = handlers.get("board.edit");
+  const read = handlers.get("board.read");
+  const workspace = "fixture";
+  const add = (text) => edit({ workspace, action: "add", text }, owner);
+  const first = (await add("Implement")).tasks[0];
+  await assert.rejects(add("implement"));
+  await add("Verify");
+  const finished = await edit(
+    { workspace, action: "finish", id: first.id, revision: first.revision },
+    owner,
+  );
+  assert.equal(totals(finished.tasks).percent, 50);
+  assert.equal(read({ workspace: "elsewhere" }).tasks.length, 0);
+  await assert.rejects(
+    edit(
+      { workspace, action: "reopen", id: first.id, revision: first.revision },
+      owner,
+    ),
+  );
+  for (let i = 0; i < 25; i++) await add("Check " + i);
+  const result = await edit({ workspace, action: "clearDone" }, owner);
+  assert.equal(result.tasks.length, 26);
+  assert.equal(result.history.length, 25);
+});
+test("Runboard sends a reply to the reporting agent and preserves concurrent changes", async (t) => {
+  const { hooks, handlers } = plugin(t, runboard);
+  const workspace = "workspace-A";
+  const agent = { id: "agent1", workspaceId: workspace, title: "Builder" };
+  const {
+    tools: [tool],
+  } = await hooks.get("agent.open.before")({
+    request: {
+      purpose: "interactive",
+      capabilities: { tools: true },
+      tools: [],
+    },
+  });
+  const update = (input) =>
+    tool.execute(report.parse(input), {
+      agent,
+      signal: new AbortController().signal,
+    });
+  const input = { title: "API", progress: 25, status: "question" };
+  assert.equal(report.safeParse(input).success, false);
+  await update({ ...input, note: "Which format?" });
+  const read = () => handlers.get("board.read")({ workspace });
+  assert.equal(totals(read().tasks).attention, 1);
+  const q = read().tasks[0];
+  const reply = {
+    workspace,
+    id: q.id,
+    revision: q.revision,
+    action: "answer",
+    text: "JSON",
+  };
+  const send = handlers.get("board.edit");
+  const handle = {
+    workspaceId: "other",
+    refresh: async () => {},
+    send: async () => {
+      throw Error("Unexpected send");
+    },
+  };
+  const context = {
+    paseo: {
+      agents: {
+        ref: (id) => {
+          assert.equal(id, agent.id);
+          return handle;
+        },
+      },
+    },
+  };
+  await assert.rejects(send(reply, context), /workspace/);
+  handle.workspaceId = workspace;
+  handle.send = async (text) => {
+    assert.ok(text.includes("JSON"));
+    await update({
+      ...input,
+      status: "working",
+      progress: 73,
+      note: "Testing",
+    });
+  };
+  await hooks.get("agent.turn.before")({ agent });
+  await send(reply, context);
+  const row = read().tasks[0];
+  assert.equal(row.running, true);
+  assert.equal(row.progress, 73);
+  assert.equal(row.note, "Testing");
+  await hooks.get("agent.turn.after")({ agent });
+  assert.equal(totals(read().tasks, row.updated + 900001).stale, 1);
+  await update({ ...input, status: "done", deliverable: "api.md" });
+  assert.equal(totals(read().tasks).percent, 100);
+  assert.equal(read().tasks.length, 1);
+  assert.equal(read().tasks[0].deliverable, "api.md");
+});

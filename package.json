@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "test": "node --import tsx --test tests/*.test.mjs",
-    "check": "tsc -p mermaid && tsc -p voice-control && tsc -p turn-inspector",
+    "check": "tsc -p mermaid && tsc -p voice-control && tsc -p turn-inspector && tsc -p runboard",
     "pack:plugins": "bash package-plugins.sh"
   },
   "dependencies": {
