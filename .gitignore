@@ -9,4 +9,3 @@ dist/
 .cache/
 *.tgz
 *.tar.gz
-/voice-control/
