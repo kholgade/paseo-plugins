@@ -1,4 +1,4 @@
-# Paseo desktop plugins
+# paseo-plugins
 
 Four independent release candidates for macOS and Paseo **0.23.2**. Each folder has its own installer. The other plugins and this repository’s development dependencies are optional.
 
