@@ -1,0 +1,7 @@
+{
+  "id": "voice-control",
+  "name": "Voice Control",
+  "requirements": {
+    "paseo": ">=0.23.2"
+  }
+}
