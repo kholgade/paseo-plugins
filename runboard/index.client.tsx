@@ -2,6 +2,7 @@ import type {
   PluginClientContext,
   PluginWorkspacePanelProps,
 } from "@getpaseo/plugin/client";
+import { useAgent, useAgents, useWorkspace } from "@getpaseo/plugin/client";
 import { useState, useEffect, useRef } from "react";
 import { View, Pressable, Text, TextInput, ScrollView } from "react-native";
 import { change, inspect, totals, type Board, type Task } from "./shared/board";
@@ -23,11 +24,122 @@ function age(at: number) {
     : Math.floor(minutes / 1440) + "d ago";
 }
 export default function contribute(c: PluginClientContext) {
-  function Dashboard({
-    workspaceId,
+  function Session({
+    refId,
     theme,
     navigation,
-  }: PluginWorkspacePanelProps) {
+  }: Pick<PluginWorkspacePanelProps, "theme" | "navigation"> & {
+    refId: string;
+  }) {
+    const a = useAgent(refId);
+    const space = useWorkspace(a?.workspaceId || "");
+    if (!a) return null;
+    const color =
+      a.requiresAttention || a.status === "error"
+        ? theme.colors.accent
+        : theme.colors.foregroundMuted;
+    const state =
+      a.attentionReason === "permission"
+        ? "Approval needed"
+        : a.status === "idle" && a.backgroundWork?.count
+          ? "Background work"
+          : a.status;
+    return (
+      <Pressable
+        disabled={!navigation}
+        onPress={() =>
+          navigation?.openAgent({
+            agentId: a.id,
+            serverId: a.hostId,
+            focusHost: true,
+          })
+        }
+        style={{
+          paddingVertical: 9,
+          borderBottomWidth: 1,
+          borderColor: theme.colors.border,
+          gap: 3,
+        }}
+      >
+        <Text
+          numberOfLines={1}
+          style={{ color: theme.colors.foreground, fontWeight: "600" }}
+        >
+          {a.title || "Untitled chat"}
+        </Text>
+        <Text numberOfLines={1} style={{ fontSize: 12, color }}>
+          {state} · {space?.projectDisplayName || space?.name || a.cwd} ·{" "}
+          {a.provider} · {age(Date.parse(a.lastActivityAt))}
+        </Text>
+      </Pressable>
+    );
+  }
+  function Sessions({ theme, navigation }: PluginWorkspacePanelProps) {
+    const sessions = useAgents({
+      where: (a) =>
+        a.status !== "closed" &&
+        (!a.background ||
+          a.status === "running" ||
+          a.status === "initializing" ||
+          a.requiresAttention ||
+          a.backgroundWork.count > 0),
+      orderBy: ["lastActivityAt", "desc"],
+    });
+    const [all, setAll] = useState(true);
+    const live = useAgents({
+      where: (a) =>
+        a.status !== "closed" &&
+        (a.status === "running" ||
+          a.status === "initializing" ||
+          a.requiresAttention ||
+          a.backgroundWork.count > 0),
+      orderBy: ["lastActivityAt", "desc"],
+    });
+    const rows = all ? sessions : live;
+    return (
+      <View
+        style={{
+          backgroundColor: theme.colors.surface1,
+          borderRadius: 12,
+          padding: 12,
+        }}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <Text
+            style={{
+              color: theme.colors.foreground,
+              fontWeight: "600",
+              flex: 1,
+            }}
+          >
+            Sessions · {live.length} active
+          </Text>
+          <Pressable onPress={() => setAll(!all)}>
+            <Text style={{ color: theme.colors.accent, padding: 6 }}>
+              {all ? "Active only" : "All open"}
+            </Text>
+          </Pressable>
+        </View>
+        <ScrollView style={{ maxHeight: 265 }} nestedScrollEnabled>
+          {rows.map((a) => (
+            <Session
+              key={a.key}
+              refId={a.id}
+              theme={theme}
+              navigation={navigation}
+            />
+          ))}
+        </ScrollView>
+        {!rows.length && (
+          <Text style={{ color: theme.colors.foregroundMuted }}>
+            No matching sessions
+          </Text>
+        )}
+      </View>
+    );
+  }
+  function Dashboard(props: PluginWorkspacePanelProps) {
+    const { workspaceId, theme, navigation } = props;
     const [board, setBoard] = useState<Board>({ tasks: [], history: [] });
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(true);
@@ -198,6 +310,7 @@ export default function contribute(c: PluginClientContext) {
             {error}
           </Text>
         )}
+        <Sessions {...props} />
         {loading ? (
           <Text style={{ color: sub }}>Loading tasks…</Text>
         ) : (

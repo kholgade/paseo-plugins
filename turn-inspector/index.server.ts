@@ -97,7 +97,7 @@ export default function contribute(s: PluginServerContext) {
   });
   s.handle(
     inspect,
-    async ({ agent, action, page }, { paseo, origin, account }) => {
+    async ({ agent, action, page, turn }, { paseo, origin, account }) => {
       if (account.id !== "owner") throw Error("Owner only");
       if (origin.transport !== "local_ipc" && origin.transport !== "direct")
         throw Error("Local desktop required");
@@ -131,40 +131,45 @@ export default function contribute(s: PluginServerContext) {
       for (const call of calls)
         if (!turns.has(call.turn || "Unmatched"))
           turns.set(call.turn || "Unmatched", []);
-      const report = Array.from(turns, ([id, items]) => {
-        const observed = calls.filter((c) => (c.turn || "Unmatched") === id);
-        const matching = observed.filter((c) => c.kind !== "sessionUsage");
-        const lastProviderUsage = observed.findLast(
-          (c) => c.kind === "sessionUsage",
-        )?.usage;
-        const tokenTotals: Record<string, number> = {};
-        for (const call of matching)
-          for (const [key, n] of Object.entries(call.usage || {}))
-            if (typeof n === "number")
-              tokenTotals[key] = (tokenTotals[key] || 0) + n;
-        return JSON.stringify(
-          {
-            turn: id,
-            lastProviderUsage,
-            observedCalls: matching.length,
-            missingUsage: matching.filter((c) => !c.usage || c.incomplete)
-              .length,
-            tokenTotals,
-            coverage:
-              matching.length && id !== "Unmatched"
-                ? "Observed calls, timing correlation"
-                : "Incomplete or uncertain",
-            timeline: items,
-            modelCalls: matching,
-          },
-          null,
-          2,
-        );
-      })
+      const ids = Array.from(turns.keys()).reverse();
+      const selected = turn ?? ids[0];
+      const report = Array.from(turns)
+        .filter(([id]) => id === selected)
+        .map(([id, items]) => {
+          const observed = calls.filter((c) => (c.turn || "Unmatched") === id);
+          const matching = observed.filter((c) => c.kind !== "sessionUsage");
+          const lastProviderUsage = observed.findLast(
+            (c) => c.kind === "sessionUsage",
+          )?.usage;
+          const tokenTotals: Record<string, number> = {};
+          for (const call of matching)
+            for (const [key, n] of Object.entries(call.usage || {}))
+              if (typeof n === "number")
+                tokenTotals[key] = (tokenTotals[key] || 0) + n;
+          return JSON.stringify(
+            {
+              turn: id,
+              lastProviderUsage,
+              observedCalls: matching.length,
+              missingUsage: matching.filter((c) => !c.usage || c.incomplete)
+                .length,
+              tokenTotals,
+              coverage:
+                matching.length && id !== "Unmatched"
+                  ? "Observed calls, timing correlation"
+                  : "Incomplete or uncertain",
+              timeline: items,
+              modelCalls: matching,
+            },
+            null,
+            2,
+          );
+        })
         .reverse()
         .join("\n");
       return {
         enabled: mode(agent),
+        turns: ids,
         report: report.slice(page * 32000, (page + 1) * 32000),
         more: report.length > (page + 1) * 32000,
       };

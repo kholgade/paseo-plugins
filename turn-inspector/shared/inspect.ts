@@ -13,11 +13,13 @@ export const inspect = defineRpc({
       "local",
       "cloud",
     ]),
+    turn: z.string().optional(),
     page: z.number().int().nonnegative().default(0),
   }),
   output: z.object({
     enabled: z.string(),
     report: z.string(),
+    turns: z.array(z.string()),
     more: z.boolean(),
   }),
 });

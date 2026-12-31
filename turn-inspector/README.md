@@ -22,3 +22,5 @@ The owner RPC accepts direct and local IPC clients. Traces are private files in 
 When capture is enabled, the end-of-turn hook saves the latest provider usage snapshot if the timeline tail still matches the completed turn and the agent is idle. The snapshot can be cumulative. The inspector shows it separately from HTTP token totals to avoid double counting. A missing snapshot or zero model calls means coverage is uncertain.
 
 A live Paseo probe captured Claude Messages with usage. A ChatGPT-authenticated Codex probe produced session usage but zero HTTP requests. The local Ollama relay returned a local embedding and a cloud-model chat with counts. Direct cloud capture and local text generation need live verification.
+
+The sidebar opens the newest turn as a tree. Click a field to expand or collapse it. Use Older turn and Newer turn to browse. Open raw JSON launches the selected turn in a separate main-area tab. Raw uses the same redacted data as the tree.

@@ -13,3 +13,5 @@ The tool accepts title, status, progress, optional note and optional deliverable
 Send answer posts to the originating chat. It can start another model turn. Open agent jumps there directly. Task descriptions, questions, replies and paths can be sensitive. Data stays on the daemon in Runboard's private plugin directory. Limit 150 tasks and 25 recent events per workspace.
 
 Uninstall with `paseo plugin remove runboard`. Paseo retains plugin data across reinstalls.
+
+Sessions shows all open conversations across workspaces on this host, including working helpers. Active only filters to running, starting, background work, and attention requests. Click a session to open it. The task board below stays scoped to the current workspace.

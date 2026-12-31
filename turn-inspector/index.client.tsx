@@ -3,20 +3,179 @@ import type {
   PluginWorkspacePanelProps,
 } from "@getpaseo/plugin/client";
 import { useAgents, useAgent } from "@getpaseo/plugin/client";
-import { useEffect, useState } from "react";
+import { z } from "zod";
+import { useEffect, useState, useRef } from "react";
 import { View, Text, Pressable, ScrollView } from "react-native";
 import { inspect } from "./shared/inspect";
+type Theme = PluginWorkspacePanelProps["theme"];
+function Tree({
+  name,
+  value,
+  theme,
+  depth = 0,
+}: {
+  name: string;
+  value: unknown;
+  theme: Theme;
+  depth?: number;
+}) {
+  const [expanded, toggle] = useState(depth === 0);
+  const [limit, show] = useState(40);
+  const colors = theme.colors;
+  const object = value !== null && typeof value === "object";
+  const keys = object ? Object.keys(value) : [];
+  const label = Array.isArray(value)
+    ? keys.length + " items"
+    : keys.length + " fields";
+  const long = typeof value === "string" && value.length > 100;
+  const expandable = keys.length > 0 || long;
+  const text = String(value);
+  return (
+    <View
+      style={{
+        paddingLeft: depth ? 9 : 0,
+        borderLeftWidth: depth ? 1 : 0,
+        borderColor: colors.border,
+      }}
+    >
+      <Pressable
+        disabled={!expandable}
+        onPress={() => toggle(!expanded)}
+        style={{ paddingVertical: 5 }}
+      >
+        <Text
+          selectable={!expandable}
+          style={{ color: colors.foreground, fontSize: 13, lineHeight: 19 }}
+        >
+          <Text style={{ color: colors.accent }}>
+            {expandable ? (expanded ? "▾  " : "▸  ") : ""}
+          </Text>
+          <Text style={{ fontWeight: "600" }}>{name}</Text>
+          <Text style={{ color: colors.foregroundMuted }}>
+            {object ? "  ·  " + label : "   "}
+          </Text>
+          {object
+            ? ""
+            : long
+              ? expanded
+                ? ""
+                : text.slice(0, 100) + "…"
+              : text}
+        </Text>
+      </Pressable>
+      {expanded && long && (
+        <Text selectable style={{ color: colors.foreground, lineHeight: 19 }}>
+          {text}
+        </Text>
+      )}
+      {expanded &&
+        keys
+          .slice(0, limit)
+          .map((k) => (
+            <Tree
+              key={k}
+              name={k}
+              value={(value as Record<string, unknown>)[k]}
+              theme={theme}
+              depth={depth + 1}
+            />
+          ))}
+      {expanded && keys.length > limit && (
+        <Pressable onPress={() => show(limit + 40)}>
+          <Text style={{ color: colors.accent, padding: 8 }}>Show more</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
 export default function contribute(c: PluginClientContext) {
+  async function read(
+    agent: string,
+    action: "read" | "delete" | "off" | "claude" | "codex" | "local" | "cloud",
+    turn?: string,
+  ) {
+    const first = await c.rpc(inspect, { agent, action, page: 0, turn });
+    let raw = first.report,
+      more = first.more;
+    const id = turn ?? first.turns[0];
+    for (let page = 1; more; page++) {
+      const next = await c.rpc(inspect, {
+        agent,
+        action: "read",
+        page,
+        turn: id,
+      });
+      raw += next.report;
+      more = next.more;
+    }
+    return {
+      enabled: first.enabled,
+      turns: first.turns,
+      id,
+      record: raw ? JSON.parse(raw) : null,
+    };
+  }
+  function Raw({
+    agent,
+    turn,
+    theme,
+  }: {
+    agent: string;
+    turn: string;
+    theme: Theme;
+  }) {
+    const [body, setBody] = useState("Loading…");
+    useEffect(() => {
+      let live = true;
+      read(agent, "read", turn).then(
+        (r) => {
+          if (live)
+            setBody(
+              r.record
+                ? JSON.stringify(r.record, null, 2)
+                : "Turn no longer available",
+            );
+        },
+        (e) => {
+          if (live) setBody(String(e));
+        },
+      );
+      return () => {
+        live = false;
+      };
+    }, [agent, turn]);
+    return (
+      <ScrollView contentContainerStyle={{ padding: 16 }}>
+        <Text
+          selectable
+          style={{
+            fontFamily: "Menlo",
+            fontSize: 12,
+            color: theme.colors.foreground,
+          }}
+        >
+          {body}
+        </Text>
+      </ScrollView>
+    );
+  }
   function Screen({
     agent,
+    workspaceId,
     theme,
-  }: Pick<PluginWorkspacePanelProps, "theme"> & { agent: string }) {
-    const [page, setPage] = useState(0);
-    const [info, setInfo] = useState({
+  }: Pick<PluginWorkspacePanelProps, "theme"> & {
+    agent: string;
+    workspaceId: string;
+  }) {
+    const [info, setInfo] = useState<Awaited<ReturnType<typeof read>>>({
       enabled: "off",
-      report: "Loading…",
-      more: false,
+      turns: [],
+      id: "",
+      record: null,
     });
+    const [error, setError] = useState("");
+    const serial = useRef(0);
+    const page = info.turns.indexOf(info.id || "");
     const [confirm, setConfirm] = useState("");
 
     const color = theme.colors.foreground;
@@ -29,16 +188,25 @@ export default function contribute(c: PluginClientContext) {
         | "codex"
         | "local"
         | "cloud" = "read",
+      turn?: string,
     ) {
+      const ticket = ++serial.current;
       try {
-        setInfo(await c.rpc(inspect, { agent, action, page }));
+        const data = await read(agent, action, turn);
+        if (ticket === serial.current) {
+          setInfo(data);
+          setError("");
+        }
       } catch (e) {
-        setInfo({ enabled: "unknown", report: String(e), more: false });
+        if (ticket === serial.current) setError(String(e));
       }
     }
     useEffect(() => {
       void load();
-    }, [agent, page]);
+      return () => {
+        serial.current++;
+      };
+    }, [agent]);
     function button(label: string, run: () => void) {
       return (
         <Pressable key={label} onPress={run}>
@@ -71,13 +239,38 @@ export default function contribute(c: PluginClientContext) {
             setConfirm("");
             void load();
           })}
-          {page > 0 && button("Previous", () => setPage(page - 1))}
-          {info.more && button("Next", () => setPage(page + 1))}
+          {page > 0 &&
+            button("Newer turn", () => void load("read", info.turns[page - 1]))}
+          {page >= 0 &&
+            page + 1 < info.turns.length &&
+            button("Older turn", () => void load("read", info.turns[page + 1]))}
+          {info.id &&
+            button("Open raw JSON ↗", () =>
+              c
+                .workspaceLayout(workspaceId)
+                .open(
+                  { panelId: "raw", params: { agent, turn: info.id! } },
+                  { placement: { type: "focused" } },
+                ),
+            )}
         </View>
-        <ScrollView key={agent + page}>
-          <Text selectable style={{ color, fontFamily: "Menlo", fontSize: 12 }}>
-            {info.report || "No recorded turns"}
+        {error && (
+          <Text selectable style={{ color }}>
+            {error}
           </Text>
+        )}
+        <ScrollView key={agent + info.id}>
+          {info.record ? (
+            <>
+              <Text style={{ color, fontWeight: "600", paddingVertical: 8 }}>
+                Turn {info.turns.length - page} of {info.turns.length} ·{" "}
+                {info.record.observedCalls} calls
+              </Text>
+              <Tree name="Turn details" value={info.record} theme={theme} />
+            </>
+          ) : (
+            <Text style={{ color }}>No recorded turns</Text>
+          )}
         </ScrollView>
       </View>
     );
@@ -109,7 +302,12 @@ export default function contribute(c: PluginClientContext) {
           {agents.map(row)}
         </ScrollView>
         {current ? (
-          <Screen key={current.id} agent={current.id} theme={theme} />
+          <Screen
+            workspaceId={workspaceId}
+            key={current.id}
+            agent={current.id}
+            theme={theme}
+          />
         ) : (
           <Text style={{ color: theme.colors.foreground, padding: 16 }}>
             Open a chat in this workspace to inspect turns.
@@ -152,6 +350,17 @@ export default function contribute(c: PluginClientContext) {
       </Pressable>
     );
   }
+  const raw = c.addWorkspacePanel({
+    id: "raw",
+    title: "Raw JSON",
+    icon: "FileJson",
+    locations: ["workspace"],
+    params: z.object({ agent: z.string(), turn: z.string() }),
+    identity: (p) => JSON.stringify([p.agent, p.turn]),
+    Component: ({ params, theme }) => (
+      <Raw agent={params.agent} turn={params.turn} theme={theme} />
+    ),
+  });
   const panel = c.addWorkspacePanel({
     id: "inspect",
     title: "Inspect turns",
@@ -169,6 +378,7 @@ export default function contribute(c: PluginClientContext) {
     },
   });
   return () => {
+    raw();
     command();
     panel();
   };
