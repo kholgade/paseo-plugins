@@ -1,12 +1,16 @@
 import type {
   PluginClientContext,
-  PluginAgentPanelProps,
+  PluginWorkspacePanelProps,
 } from "@getpaseo/plugin/client";
+import { useAgents, useAgent } from "@getpaseo/plugin/client";
 import { useEffect, useState } from "react";
 import { View, Text, Pressable, ScrollView } from "react-native";
 import { inspect } from "./shared/inspect";
 export default function contribute(c: PluginClientContext) {
-  function Screen({ params, theme }: PluginAgentPanelProps) {
+  function Screen({
+    agent,
+    theme,
+  }: Pick<PluginWorkspacePanelProps, "theme"> & { agent: string }) {
     const [page, setPage] = useState(0);
     const [info, setInfo] = useState({
       enabled: "off",
@@ -14,7 +18,7 @@ export default function contribute(c: PluginClientContext) {
       more: false,
     });
     const [confirm, setConfirm] = useState("");
-    const agent = String(params.agentId);
+
     const color = theme.colors.foreground;
     async function load(
       action:
@@ -78,18 +82,88 @@ export default function contribute(c: PluginClientContext) {
       </View>
     );
   }
-  const panel = c.addAgentPanel({
+  function Workspace({ workspaceId, theme }: PluginWorkspacePanelProps) {
+    const agents = useAgents({
+      where: (a) => a.workspaceId === workspaceId && !a.background,
+      orderBy: ["lastActivityAt", "desc"],
+    });
+    const [choice, select] = useState("");
+    const current = agents.find((a) => a.id === choice) ?? agents[0];
+    useEffect(() => {
+      select("");
+    }, [workspaceId]);
+    function row(ref: (typeof agents)[number]) {
+      return (
+        <Chat
+          key={ref.id}
+          id={ref.id}
+          selected={current?.id === ref.id}
+          choose={() => select(ref.id)}
+          theme={theme}
+        />
+      );
+    }
+    return (
+      <View style={{ flex: 1 }}>
+        <ScrollView horizontal style={{ flexGrow: 0, maxHeight: 52 }}>
+          {agents.map(row)}
+        </ScrollView>
+        {current ? (
+          <Screen key={current.id} agent={current.id} theme={theme} />
+        ) : (
+          <Text style={{ color: theme.colors.foreground, padding: 16 }}>
+            Open a chat in this workspace to inspect turns.
+          </Text>
+        )}
+      </View>
+    );
+  }
+  function Chat({
+    id,
+    selected,
+    choose,
+    theme,
+  }: {
+    id: string;
+    selected: boolean;
+    choose: () => void;
+    theme: PluginWorkspacePanelProps["theme"];
+  }) {
+    const title = useAgent(id, (a) => a.title);
+    return (
+      <Pressable
+        onPress={choose}
+        style={{
+          padding: 10,
+          backgroundColor: selected
+            ? theme.colors.surface2
+            : theme.colors.surface0,
+        }}
+      >
+        <Text
+          numberOfLines={1}
+          style={{
+            maxWidth: 220,
+            color: selected ? theme.colors.accent : theme.colors.foreground,
+          }}
+        >
+          {title || "Chat"} · {id.slice(0, 6)}
+        </Text>
+      </Pressable>
+    );
+  }
+  const panel = c.addWorkspacePanel({
     id: "inspect",
     title: "Inspect turns",
     icon: "ChartColumn",
     locations: ["explorer"],
-    Component: (props) => <Screen key={props.params.agentId} {...props} />,
+    Component: Workspace,
   });
   const command = c.addCommandCenterItem({
     id: "show",
     title: "Inspect turns",
     icon: "ChartColumn",
-    context: "agent",
+    context: "workspace",
     onSelect({ openPanel }) {
       openPanel("inspect", { location: "explorer" });
     },
