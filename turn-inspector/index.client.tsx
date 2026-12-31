@@ -1,12 +1,12 @@
 import type {
   PluginClientContext,
-  PluginScreenProps,
+  PluginAgentPanelProps,
 } from "@getpaseo/plugin/client";
 import { useEffect, useState } from "react";
 import { View, Text, Pressable, ScrollView } from "react-native";
 import { inspect } from "./shared/inspect";
 export default function contribute(c: PluginClientContext) {
-  function Screen({ params, theme }: PluginScreenProps) {
+  function Screen({ params, theme }: PluginAgentPanelProps) {
     const [page, setPage] = useState(0);
     const [info, setInfo] = useState({
       enabled: "off",
@@ -14,7 +14,7 @@ export default function contribute(c: PluginClientContext) {
       more: false,
     });
     const [confirm, setConfirm] = useState("");
-    const agent = String(params.agent);
+    const agent = String(params.agentId);
     const color = theme.colors.foreground;
     async function load(
       action:
@@ -78,27 +78,24 @@ export default function contribute(c: PluginClientContext) {
       </View>
     );
   }
-  const screen = c.addScreen({
+  const panel = c.addAgentPanel({
     id: "inspect",
-    title: "Turn inspector",
-    Component: Screen,
+    title: "Inspect turns",
+    icon: "ChartColumn",
+    locations: ["explorer"],
+    Component: (props) => <Screen key={props.params.agentId} {...props} />,
   });
-  const footer = c.addChatFooterItem({
-    id: "open",
-    Component: ({ agentId, openScreen, theme }) => (
-      <Pressable
-        onPress={() =>
-          openScreen({ screenId: "inspect", params: { agent: agentId } })
-        }
-      >
-        <Text style={{ color: theme.colors.foreground, padding: 6 }}>
-          Inspect turns
-        </Text>
-      </Pressable>
-    ),
+  const command = c.addCommandCenterItem({
+    id: "show",
+    title: "Inspect turns",
+    icon: "ChartColumn",
+    context: "agent",
+    onSelect({ openPanel }) {
+      openPanel("inspect", { location: "explorer" });
+    },
   });
   return () => {
-    screen();
-    footer();
+    command();
+    panel();
   };
 }

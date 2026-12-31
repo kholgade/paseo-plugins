@@ -404,7 +404,7 @@ export default function contribute(c: PluginClientContext) {
     id: "board",
     title: "Runboard",
     icon: "ListChecks",
-    context: "workspace",
+    locations: ["explorer"],
     Component: Dashboard,
   });
   const command = c.addCommandCenterItem({
@@ -413,50 +413,10 @@ export default function contribute(c: PluginClientContext) {
     icon: "ListChecks",
     context: "workspace",
     onSelect({ openPanel }) {
-      openPanel("board");
-    },
-  });
-  const footer = c.addChatFooterItem({
-    id: "progress",
-    Component: ({ workspaceId, theme }) => {
-      const [count, setCount] = useState(0);
-      useEffect(() => {
-        if (!workspaceId) return;
-        let live = true;
-        const load = () =>
-          c
-            .rpc(inspect, { workspace: workspaceId })
-            .then((b) => {
-              if (live) setCount(totals(b.tasks).attention);
-            })
-            .catch(() => {});
-        void load();
-        const timer = setInterval(load, 8000);
-        return () => {
-          live = false;
-          clearInterval(timer);
-        };
-      }, [workspaceId]);
-      return workspaceId ? (
-        <Pressable
-          onPress={() =>
-            c.workspaceLayout(workspaceId).open({ panelId: "board" })
-          }
-        >
-          <Text
-            style={{
-              padding: 6,
-              color: count ? theme.colors.accent : theme.colors.foreground,
-            }}
-          >
-            Runboard{count ? " · " + count + " need you" : ""}
-          </Text>
-        </Pressable>
-      ) : null;
+      openPanel("board", { location: "explorer" });
     },
   });
   return () => {
-    footer();
     command();
     panel();
   };

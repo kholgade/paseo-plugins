@@ -6,7 +6,7 @@ Four independent release candidates for macOS and Paseo **0.23.2**. Each folder 
 | --- | --- | --- |
 | [Mermaid](mermaid/README.md) | Mermaid fences in chat | Chrome, Node 22+, npm |
 | [Voice Control](voice-control/README.md) | Pair voice control in the chat footer | Voice mode, tool-capable agent. App command registry requires the included source patch. |
-| [Turn Inspector](turn-inspector/README.md) | Inspect turns in the chat footer | Owner account, local daemon, compatible provider environment |
+| [Turn Inspector](turn-inspector/README.md) | Inspect turns in the right sidebar | Owner account, local daemon, compatible provider environment |
 | [Runboard](runboard/README.md) | Open Runboard in a workspace | Optional agent tool for automatic task updates |
 
 ### Install one

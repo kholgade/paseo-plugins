@@ -2,7 +2,7 @@
 
 An independent, workspace-scoped progress panel inspired by [the Progress plugin](https://github.com/stevecastaneda/paseo-plugins/tree/main/progress). It uses Paseo’s native agent tools and workspace identity. It keeps data outside your worktree and requires no shell launcher.
 
-On macOS with the Paseo 0.23.2 CLI and plugins enabled, run `bash install.sh`. Open a workspace, select **Runboard** in the chat footer or search **Open Runboard** in the command center. Use Add to plan work manually, then Start or Mark done. Clear completed tasks from the Done view. Select Show handoff for a copyable progress summary.
+On macOS with the Paseo 0.23.2 CLI and plugins enabled, run `bash install.sh`. Open a workspace, select **Runboard** from the right sidebar + menu or search **Open Runboard** in the command center. Use Add to plan work manually, then Start or Mark done. Clear completed tasks from the Done view. Select Show handoff for a copyable progress summary.
 
 In a fresh tool-capable agent session, try this prompt.
 
