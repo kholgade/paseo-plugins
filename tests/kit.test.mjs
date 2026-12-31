@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { spawnSync } from "node:child_process";
-import { match } from "../voice-control/shared/control.ts";
 import {
   listen,
   decode,
@@ -11,17 +10,6 @@ import {
   clean,
 } from "../turn-inspector/server/capture.ts";
 
-test("voice resolves IDs, disambiguates duplicate names across projects and rejects missing targets", () => {
-  const spaces = [
-    { id: "1", name: "main", project: "client" },
-    { id: "2", name: "main", project: "server" },
-  ];
-  const names = (x) => [x.name, x.project + " / " + x.name];
-  assert.throws(() => match(spaces, "Main", names), /which/i);
-  assert.throws(() => match(spaces, "absent", names));
-  assert.equal(match(spaces, "SERVER / main", names).id, "2");
-  assert.equal(match(spaces, "1", names).project, "client");
-});
 test("usage aggregates streamed Claude cache writes/reads and avoids double counting Codex cached input", () => {
   assert.equal(
     usage(

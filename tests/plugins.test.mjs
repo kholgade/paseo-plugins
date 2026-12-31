@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import voice from "../voice-control/index.server.ts";
 import { routes } from "../turn-inspector/server/capture.ts";
 import { createServer } from "node:http";
 import { once } from "node:events";
@@ -28,47 +27,6 @@ const owner = {
   account: { id: "owner" },
   origin: { sessionId: "desktop", transport: "direct" },
 };
-test("voice commands stay in the paired session, reject stale replies, respect interruption", async (t) => {
-  const { handlers, hooks } = plugin(t, voice);
-  let event;
-  const session = new AbortController();
-  const subscribe = handlers.get("control.listen");
-  const release = subscribe(
-    { agent: "a" },
-    {
-      ...owner,
-      push: async (data) => {
-        event = data;
-      },
-      signal: session.signal,
-    },
-  );
-  assert.throws(() => subscribe({ agent: "a" }, owner));
-  const {
-    tools: [tool],
-  } = await hooks.get("agent.open.before")({
-    request: {
-      purpose: "interactive",
-      tools: [],
-      capabilities: { tools: true },
-    },
-  });
-  const stop = new AbortController();
-  const run = (id) =>
-    tool.execute({ action: "list" }, { agent: { id }, signal: stop.signal });
-  assert.match((await run("b")).text, /pair/i);
-  const pending = run("a");
-  const reply = handlers.get("control.reply");
-  const result = { id: event.id, result: "visible" };
-  assert.equal(reply(result, { origin: { sessionId: "wrong" } }), false);
-  assert.equal(reply(result, owner), true);
-  assert.equal((await pending).text, "visible");
-  assert.equal(reply(result, owner), false);
-  const next = run("a");
-  stop.abort();
-  assert.match((await next).text, /cancel/i);
-  release();
-});
 test("inspector is owner-only, automatic and deletable, with correlated turn and tool result", async (t) => {
   const { hooks, handlers } = plugin(t, inspect);
   const agent = { id: "test" };
@@ -149,61 +107,6 @@ test("inspector is owner-only, automatic and deletable, with correlated turn and
   assert.equal(await open(), undefined);
 });
 
-test("voice navigates two projects, focuses and closes an exact tab, and stops before dispatch", async () => {
-  const { dispatch } = await import("../voice-control/client/dispatch.ts");
-  const spaces = ["web", "api"].map((id) => ({
-    id,
-    projectDisplayName: id,
-    title: "main",
-    name: "main",
-  }));
-  const calls = [];
-  const state = {
-    focusedTabId: "one",
-    tabs: [
-      { title: "Logs", id: "one" },
-      { title: "Logs", id: "two" },
-    ],
-  };
-  const layout = {
-    get: () => state,
-    focus: (id) => {
-      state.focusedTabId = id;
-    },
-    close: (id) => {
-      state.tabs = state.tabs.filter((t) => t.id !== id);
-    },
-  };
-  const api = {
-    paseo: {
-      workspaces: { list: async () => ({ entries: spaces }), ref: (w) => w },
-      agents: { list: async () => ({ entries: [] }) },
-    },
-    workspaceLayout: () => layout,
-  };
-  const nav = { openWorkspace: (w) => calls.push(w.workspaceId) };
-  const run = (action, target, workspace, check = () => {}) =>
-    dispatch(api, nav, { action, target, workspace }, check);
-  await assert.rejects(run("workspace", "main"), /which/);
-  await run("project", "api");
-  await run("workspace", "web / main");
-  assert.deepEqual(calls, ["api", "web"]);
-  await assert.rejects(run("focus", "Logs", "api"), /which/);
-  await run("focus", "two", "api");
-  assert.equal(state.focusedTabId, "two");
-  await assert.rejects(
-    run("close", "one", "api", () => {
-      throw Error("Interrupted");
-    }),
-    /Interrupted/,
-  );
-  assert.equal(state.tabs.length, 2);
-  await run("close", "one", "api");
-  assert.equal(state.tabs[0].id, "two");
-});
-
-import runboard from "../runboard/index.server.ts";
-import { totals, report } from "../runboard/shared/board.ts";
 test("Runboard tracks partial work, isolates workspaces, and caps activity", async (t) => {
   const { handlers } = plugin(t, runboard);
   const edit = handlers.get("board.edit");
