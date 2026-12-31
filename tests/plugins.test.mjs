@@ -206,3 +206,5 @@ test("Runboard sends a reply to the reporting agent and preserves concurrent cha
   assert.equal(read().tasks.length, 1);
   assert.equal(read().tasks[0].deliverable, "api.md");
 });
+import runboard from "../runboard/index.server.ts";
+import { totals, report } from "../runboard/shared/board.ts";
