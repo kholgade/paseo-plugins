@@ -20,7 +20,7 @@ export default function contribute(s: PluginServerContext) {
   const config = (agent: string) => file(agent) + ".route";
   function mode(agent: string) {
     const path = config(agent);
-    return existsSync(path) ? readFileSync(path, "utf8") : "off";
+    return existsSync(path) ? readFileSync(path, "utf8") : "auto";
   }
   function persist(id: string, row: unknown) {
     const path = file(id);
@@ -61,7 +61,20 @@ export default function contribute(s: PluginServerContext) {
   });
   s.addHook("agent.open.before", async ({ request }) => {
     const id = request.agentId;
-    const route = mode(id) as Route;
+    const provider = request.provider.toLowerCase();
+    const detected = provider.startsWith("claude")
+      ? "claude"
+      : provider.startsWith("codex")
+        ? "codex"
+        : provider.includes("ollama")
+          ? (request.env.OLLAMA_HOST || process.env.OLLAMA_HOST || "").replace(
+              /\/$/,
+              "",
+            ) === routes.cloud.root
+            ? "cloud"
+            : "local"
+          : "off";
+    const route = (mode(id) === "auto" ? detected : mode(id)) as Route;
     if (request.purpose !== "interactive" || !Object.hasOwn(routes, route))
       return;
     if (
@@ -87,7 +100,10 @@ export default function contribute(s: PluginServerContext) {
       route,
       () => active.get(id) || null,
       (row) => {
-        if (mode(id) === route && endpoints.get(id) === endpoint)
+        if (
+          ["auto", route].includes(mode(id)) &&
+          endpoints.get(id) === endpoint
+        )
           persist(id, row);
       },
     );
@@ -184,6 +200,7 @@ export default function contribute(s: PluginServerContext) {
         .join("\n");
       return {
         enabled: mode(agent),
+        observed: calls.filter((c) => c.kind !== "sessionUsage").length,
         turns: ids,
         previews,
         report: report.slice(page * 32000, (page + 1) * 32000),

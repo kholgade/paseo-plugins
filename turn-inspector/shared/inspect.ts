@@ -5,6 +5,7 @@ export const inspect = defineRpc({
   input: z.object({
     agent: z.string().regex(/^[A-Za-z0-9_-]{1,160}$/),
     action: z.enum([
+      "auto",
       "read",
       "delete",
       "off",
@@ -18,6 +19,7 @@ export const inspect = defineRpc({
   }),
   output: z.object({
     enabled: z.string(),
+    observed: z.number(),
     report: z.string(),
     turns: z.array(z.string()),
     previews: z.array(

@@ -69,7 +69,7 @@ test("voice commands stay in the paired session, reject stale replies, respect i
   assert.match((await next).text, /cancel/i);
   release();
 });
-test("inspector is owner-only, opt-in and deletable, with correlated turn and tool result", async (t) => {
+test("inspector is owner-only, automatic and deletable, with correlated turn and tool result", async (t) => {
   const { hooks, handlers } = plugin(t, inspect);
   const agent = { id: "test" };
   const read = handlers.get("turn.inspect");
@@ -115,8 +115,8 @@ test("inspector is owner-only, opt-in and deletable, with correlated turn and to
         env: {},
       },
     });
-  assert.equal(await open(), undefined);
-  await rpc("local");
+  assert.equal((await rpc("read")).enabled, "auto");
+
   const fixture = createServer((req, res) => {
     req.resume();
     res.end(JSON.stringify({ prompt_eval_count: 7 }));

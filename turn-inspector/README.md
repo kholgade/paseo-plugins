@@ -2,7 +2,7 @@
 
 Enable plugins on Paseo 0.23.2 and run `bash install.sh` on the daemon Mac. As the local owner, open **Inspect turns** from the right sidebar + menu and select a chat from the tabs at the top. Read recent timeline items, prompts, tool calls, results and replies. Refresh to fetch new events. Pages split long reports into text sections.
 
-Capture is off by default. Select the matching route twice to opt in for that agent. Reopen the provider session to apply the environment hook. Keep the daemon running while the session uses a relay. After disable or removal, reopen the provider before sending more prompts. Delete disables collection and removes that agent's local trace. Paseo retains its own timeline.
+Capture defaults to Auto for supported agents. Existing Off settings persist. Open Capture to change routes or disable recording. Reopen the provider session to apply the environment hook. Keep the daemon running while the session uses a relay. After disable or removal, reopen the provider before sending more prompts. Delete disables collection and removes that agent's local trace. Paseo retains its own timeline.
 
 | Route | Expected transport |
 | --- | --- |

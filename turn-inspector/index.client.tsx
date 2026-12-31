@@ -91,7 +91,7 @@ function Tree({
 export default function contribute(c: PluginClientContext) {
   async function read(
     agent: string,
-    action: "read" | "delete" | "off" | "claude" | "codex" | "local" | "cloud",
+    action: "auto" | "read" | "delete" | "off" | "claude" | "codex" | "local" | "cloud",
     turn?: string,
   ) {
     const first = await c.rpc(inspect, { agent, action, page: 0, turn });
@@ -110,6 +110,7 @@ export default function contribute(c: PluginClientContext) {
     }
     return {
       enabled: first.enabled,
+      observed: first.observed,
       turns: first.turns,
       previews: first.previews,
       id,
@@ -170,12 +171,17 @@ export default function contribute(c: PluginClientContext) {
   }) {
     const [info, setInfo] = useState<Awaited<ReturnType<typeof read>>>({
       enabled: "off",
+      observed: 0,
       turns: [],
       previews: [],
       id: "",
       record: null,
     });
     const [error, setError] = useState("");
+    const [settings, configure] = useState(false);
+    const provider = useAgent(agent, (a) => a.provider) || "Unknown";
+    const model = useAgent(agent, (a) => a.model);
+    const [pending, reopen] = useState(false);
     const serial = useRef(0);
     const [expanded, expand] = useState("");
     const [query, search] = useState("");
@@ -185,6 +191,7 @@ export default function contribute(c: PluginClientContext) {
     const color = theme.colors.foreground;
     async function load(
       action:
+        | "auto"
         | "read"
         | "delete"
         | "off"
@@ -222,28 +229,87 @@ export default function contribute(c: PluginClientContext) {
     }
     return (
       <View style={{ flex: 1, padding: 14 }}>
-        <Text style={{ color }}>
-          Capture · {info.enabled} · Reopen the agent after changing routes.
-          Traces can contain sensitive prompts and files.
+        <Text style={{ color, fontWeight: "600" }}>
+          {provider} · {model || "Default model"}
         </Text>
-        <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-          {(
-            ["claude", "codex", "local", "cloud", "off", "delete"] as const
-          ).map((a) =>
-            button(confirm === a ? "Confirm " + a : a, () => {
-              if (confirm !== a) {
-                setConfirm(a);
-                return;
-              }
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            flexWrap: "wrap",
+          }}
+        >
+          {button(
+            "Capture · " + info.enabled + (settings ? " ▴" : " ▾"),
+            () => {
+              configure(!settings);
               setConfirm("");
-              void load(a);
-            }),
+            },
           )}
-          {button("Refresh", () => {
-            setConfirm("");
-            void load();
-          })}
+          {button("↻ Refresh", () => void load("read", expanded || undefined))}
         </View>
+        <Text style={{ color: theme.colors.foregroundMuted, paddingBottom: 8 }}>
+          {pending
+            ? "Reopen the agent to apply the new route."
+            : info.enabled === "off"
+              ? "Capture off"
+              : info.observed
+                ? info.observed + " captured calls"
+                : "Waiting for first captured call · Session usage may still be available"}
+        </Text>
+        {settings && (
+          <View
+            style={{
+              padding: 9,
+              backgroundColor: theme.colors.surface1,
+              borderRadius: 8,
+              marginBottom: 8,
+            }}
+          >
+            <Text style={{ color }}>
+              Traces can include private prompts and file contents. Delete
+              disables capture and erases {info.observed} calls.
+            </Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+              {(
+                [
+                  "auto",
+                  "claude",
+                  "codex",
+                  "local",
+                  "cloud",
+                  "off",
+                  "delete",
+                ] as const
+              )
+                .filter(
+                  (a) =>
+                    ["auto", "off", "delete"].includes(a) ||
+                    provider
+                      .toLowerCase()
+                      .includes(a === "local" || a === "cloud" ? "ollama" : a),
+                )
+                .map((a) =>
+                  button(
+                    confirm === a
+                      ? "Confirm " + a
+                      : info.enabled === a
+                        ? "✓ " + a
+                        : a,
+                    () => {
+                      if (a === "delete" && confirm !== a) {
+                        setConfirm(a);
+                        return;
+                      }
+                      setConfirm("");
+                      reopen(true);
+                      void load(a, expanded || undefined);
+                    },
+                  ),
+                )}
+            </View>
+          </View>
+        )}
         {error && (
           <Text selectable style={{ color }}>
             {error}
@@ -304,15 +370,16 @@ export default function contribute(c: PluginClientContext) {
                     {id === "Unmatched"
                       ? "Unmatched events"
                       : "Turn " + (info.turns.length - i)}{" "}
-                    · {entry.tools} tools · {entry.calls} captured calls
+                    · {entry.tools} tools{" "}
+                    {entry.calls > 0 ? " · " + entry.calls + " calls" : ""}
                   </Text>
                   <Text
-                    numberOfLines={2}
+                    numberOfLines={open ? 1 : 2}
                     style={{ color, fontWeight: "600", paddingVertical: 5 }}
                   >
                     {entry.prompt || "Session activity"}
                   </Text>
-                  {entry.reply && (
+                  {!open && entry.reply && (
                     <Text
                       numberOfLines={3}
                       style={{ color: theme.colors.foregroundMuted }}
@@ -332,10 +399,105 @@ export default function contribute(c: PluginClientContext) {
                             { placement: { type: "focused" } },
                           ),
                       )}
+                      <Text style={{ color: theme.colors.foregroundMuted }}>
+                        {info.record.observedCalls
+                          ? info.record.observedCalls + " captured requests"
+                          : "Request details unavailable"}
+                      </Text>
+                      {info.record.lastProviderUsage && (
+                        <Tree
+                          name="Provider token usage"
+                          value={info.record.lastProviderUsage}
+                          theme={theme}
+                        />
+                      )}
+                      {Object.keys(info.record.tokenTotals || {}).length >
+                        0 && (
+                        <Tree
+                          name="Captured token totals"
+                          value={info.record.tokenTotals}
+                          theme={theme}
+                        />
+                      )}
+                      {info.record.timeline.map((event: any, n: number) => {
+                        const title =
+                          (
+                            {
+                              user_message: "You",
+                              assistant_message: "Assistant",
+                              tool_call: event.name || "Tool",
+                              reasoning: "Reasoning",
+                              error: "Error",
+                            } as Record<string, string>
+                          )[event.type] ||
+                          String(event.type || "Event").replaceAll("_", " ");
+                        return (
+                          <View
+                            key={n}
+                            style={{
+                              padding: 9,
+                              backgroundColor: theme.colors.surface1,
+                              borderRadius: 8,
+                              gap: 4,
+                            }}
+                          >
+                            <Text
+                              style={{
+                                color: theme.colors.accent,
+                                fontWeight: "600",
+                              }}
+                            >
+                              {title}
+                              {event.status ? " · " + event.status : ""}
+                            </Text>
+                            {event.text && (
+                              <Text
+                                selectable
+                                style={{ color, lineHeight: 19 }}
+                              >
+                                {String(event.text)}
+                              </Text>
+                            )}
+                            {event.type === "tool_call" && (
+                              <Tree
+                                name="Input and result"
+                                value={event}
+                                theme={theme}
+                                depth={1}
+                              />
+                            )}
+                            {!event.text && event.type !== "tool_call" && (
+                              <Tree
+                                name="Details"
+                                value={event}
+                                theme={theme}
+                                depth={1}
+                              />
+                            )}
+                          </View>
+                        );
+                      })}
+                      {info.record.modelCalls.map((call: any, n: number) => (
+                        <Tree
+                          key={n}
+                          name={
+                            "Request " +
+                            (n + 1) +
+                            " · " +
+                            call.route +
+                            " · HTTP " +
+                            call.status
+                          }
+                          value={call}
+                          theme={theme}
+                          depth={1}
+                        />
+                      ))}
                       <Tree
-                        name="Turn details"
+                        name="All fields"
                         value={info.record}
                         theme={theme}
+                        depth={1}
                       />
                     </>
                   ) : (
