@@ -10,5 +10,8 @@
       "bash",
       "prepare-renderer.sh"
     ]
+  ],
+  "media": [
+    "assets/screenshot-en.png"
   ]
 }

@@ -4,5 +4,8 @@
   "requirements": {
     "paseo": ">=0.23.2"
   },
-  "description": "Browse a searchable timeline of prompts, replies, tool results and token usage with expandable details and a separate raw JSON tab."
+  "description": "Browse a searchable timeline of prompts, replies, tool results and token usage with expandable details and a separate raw JSON tab.",
+  "media": [
+    "assets/screenshot-en.png"
+  ]
 }
